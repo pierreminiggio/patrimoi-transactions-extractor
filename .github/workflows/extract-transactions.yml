@@ -1,0 +1,47 @@
+name: Extract Patrimoi Bank Transactions
+
+on:
+  workflow_dispatch:
+    inputs:
+      patrimoi_bank_statement:
+        description: "URL to the Patrimoi bank statement PDF"
+        required: true
+        type: string
+
+jobs:
+  extract:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install dependencies
+        run: pip install google-genai
+
+      - name: Download bank statement PDF
+        env:
+          PDF_URL: ${{ inputs.patrimoi_bank_statement }}
+          PATRIMOI_TOKEN: ${{ secrets.PATRIMOI_TOKEN }}
+        run: |
+          curl -sSL -f \
+            -H "Authorization: Bearer ${PATRIMOI_TOKEN}" \
+            -o account.pdf \
+            "${PDF_URL}"
+
+      - name: Extract transactions
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+        run: |
+          python scripts/extract_transactions.py account.pdf transactions.json
+
+      - name: Upload transactions artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: transactions
+          path: transactions.json
+          if-no-files-found: error
